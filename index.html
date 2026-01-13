@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>福岡県 公式英文レター作成ツール</title>
+    <style>
+        /* --- CSS VARIABLES & RESET --- */
+        :root {
+            --bg-color: #d0d7de; 
+            --sidebar-width: 380px;
+            --a4-width: 210mm;
+            --a4-height: 297mm;
+            
+            /* 日本の伝統色 */
+            --paper-color: #fdfbf7; /* 生成り色 */
+            --ink-black: #1a1a1a;   /* 墨色 */
+            --hakata-kon: #182a47;  /* 博多織の紺 */
+            --hakata-aka: #b83b45;  /* 博多織の赤 */
+            --hakata-ki: #dcb448;   /* 博多織の黄 */
+            
+            --text-jp: "Hiragino Mincho ProN", "Yu Mincho", "MS Mincho", serif;
+            --text-en: "Times New Roman", Times, serif;
+        }
+
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 0; font-family: "Yu Gothic", sans-serif; height: 100vh; display: flex; overflow: hidden; background: var(--bg-color); }
+
+        /* --- UI: EDITOR PANE --- */
+        .editor-pane {
+            width: var(--sidebar-width);
+            background: #f8f9fa;
+            border-right: 1px solid #bbb;
+            display: flex; flex-direction: column;
+            z-index: 10;
+            box-shadow: 4px 0 15px rgba(0,0,0,0.1);
+            height: 100vh;
+        }
+
+        .editor-header {
+            padding: 15px 20px; background: #fff; border-bottom: 1px solid #ddd;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .editor-header h2 { font-size: 1.1rem; margin: 0; color: #333; display: flex; align-items: center; gap: 8px; }
+        
+        .editor-content { padding: 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 20px; }
+        .editor-footer { padding: 15px 20px; border-top: 1px solid #ddd; background: #fff; display: flex; gap: 10px; }
+
+        label { display: block; font-size: 0.8rem; font-weight: bold; margin-bottom: 5px; color: #555; }
+        input, textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.95rem; }
+        input:focus, textarea:focus { border-color: var(--hakata-kon); outline: none; }
+        
+        .btn { border: none; padding: 10px; border-radius: 4px; cursor: pointer; font-weight: bold; display: flex; align-items: center; justify-content: center; gap: 6px; }
+        .btn-print { background: var(--hakata-kon); color: white; flex: 2; }
+        .btn-print:hover { background: #0f1d33; }
+        .btn-reset { background: #eee; color: #333; flex: 1; }
+        .btn-icon { background: none; padding: 5px; color: #666; }
+        .btn-icon:hover { color: var(--hakata-kon); background: #eee; border-radius: 50%; }
+
+        #adminSection { display: none; background: #fff5f5; border: 1px solid #ffcccc; padding: 15px; border-radius: 5px; }
+        #adminSection.active { display: block; animation: fadeIn 0.3s; }
+        .admin-group { margin-bottom: 10px; }
+
+        /* --- UI: PREVIEW PANE --- */
+        .preview-pane {
+            flex: 1; padding: 40px; display: flex; justify-content: center; align-items: flex-start;
+            overflow-y: auto; background-color: var(--bg-color);
+            background-image: radial-gradient(#9ea8b3 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        /* --- A4 SHEET DESIGN --- */
+        .sheet {
+            width: var(--a4-width); height: var(--a4-height);
+            background-color: var(--paper-color);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.15);
+            position: relative;
+            padding: 22mm 25mm 22mm 25mm;
+            display: flex; flex-direction: column;
+            color: var(--ink-black);
+            overflow: hidden;
+
+            /* 背景デザイン: ノイズ + 麻の葉文様 */
+            background-image: 
+                url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.08'/%3E%3C/svg%3E"),
+                url("data:image/svg+xml,%3Csvg width='60' height='52' viewBox='0 0 100 86.6' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 86.6 L50 0 L100 86.6' fill='none' stroke='%23b0b5ba' stroke-width='1.5' opacity='0.4'/%3E%3Cpath d='M50 0 L50 86.6' fill='none' stroke='%23b0b5ba' stroke-width='1.5' opacity='0.4'/%3E%3Cpath d='M0 0 L100 0' fill='none' stroke='%23b0b5ba' stroke-width='1.5' opacity='0.4'/%3E%3Cpath d='M25 43.3 L75 43.3' fill='none' stroke='%23b0b5ba' stroke-width='1.5' opacity='0.4'/%3E%3Cpath d='M25 43.3 L0 0' fill='none' stroke='%23b0b5ba' stroke-width='1.5' opacity='0.4'/%3E%3Cpath d='M75 43.3 L100 0' fill='none' stroke='%23b0b5ba' stroke-width='1.5' opacity='0.4'/%3E%3C/svg%3E");
+            
+            background-size: auto, 15mm;
+            background-blend-mode: multiply;
+        }
+
+        /* 博多織ライン（上） */
+        .hakata-border-top {
+            position: absolute; top: 0; left: 0; width: 100%; height: 7px;
+            background: repeating-linear-gradient(
+                90deg,
+                var(--hakata-kon) 0, var(--hakata-kon) 20px,
+                var(--paper-color) 20px, var(--paper-color) 22px,
+                var(--hakata-kon) 22px, var(--hakata-kon) 24px,
+                var(--paper-color) 24px, var(--paper-color) 26px,
+                var(--hakata-kon) 26px, var(--hakata-kon) 46px,
+                
+                var(--hakata-aka) 46px, var(--hakata-aka) 50px,
+                var(--paper-color) 50px, var(--paper-color) 52px,
+                var(--hakata-ki) 52px, var(--hakata-ki) 56px,
+                var(--paper-color) 56px, var(--paper-color) 58px,
+                var(--hakata-aka) 58px, var(--hakata-aka) 62px,
+                
+                var(--paper-color) 62px, var(--paper-color) 70px
+            );
+        }
+        
+        /* 博多織ライン（下） */
+        .hakata-border-bottom {
+            position: absolute; bottom: 0; left: 0; width: 100%; height: 5px;
+            background: var(--hakata-kon);
+            opacity: 0.9;
+        }
+
+        /* HEADER */
+        .sheet-header {
+            display: grid; grid-template-columns: 1fr auto 1fr; align-items: end;
+            border-bottom: 2px solid var(--ink-black);
+            padding-bottom: 12px; margin-bottom: 35px;
+            position: relative; z-index: 1;
+            background-color: rgba(253, 251, 247, 0.85);
+            box-shadow: 0 10px 20px -10px rgba(253, 251, 247, 1);
+        }
+        .sheet-header::after {
+            content: ""; position: absolute; bottom: -5px; left: 0; width: 100%; height: 1px; background: var(--ink-black);
+        }
+        
+        .header-jp { font-family: var(--text-jp); font-size: 28pt; font-weight: 800; letter-spacing: 0.2em; margin-right: -0.2em; }
+        .header-logo { display: flex; justify-content: center; align-items: center; height: 70px; width: 100px; }
+        
+        /* 変更: 画像用のスタイル */
+        .ken-sho-img { height: 100%; width: auto; object-fit: contain; }
+
+        .header-en { font-family: var(--text-en); text-align: right; line-height: 1; }
+        .header-en-main { font-size: 24pt; font-weight: bold; display: block; margin-bottom: 4px; letter-spacing: 0.05em; }
+        .header-en-sub { font-size: 9pt; text-transform: uppercase; letter-spacing: 0.12em; color: #444; }
+
+        /* BODY AREA */
+        .content-wrapper {
+            position: relative; z-index: 1;
+            text-shadow: 0 0 20px rgba(253, 251, 247, 0.9);
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .date-line { text-align: right; font-family: var(--text-en); font-size: 11pt; margin-bottom: 25px; }
+        .recipient-block { font-family: var(--text-en); font-size: 11pt; line-height: 1.5; margin-bottom: 35px; }
+        .recipient-name { font-weight: bold; font-size: 12pt; display: block; margin-top: 3px; }
+
+        .body-content { 
+            flex-grow: 1; font-family: var(--text-en); font-size: 13.5pt; line-height: 1.65; 
+            text-align: justify; white-space: pre-wrap; 
+        }
+        .body-content p { margin-bottom: 1em; margin-top: 0; text-indent: 1.5em; }
+
+        /* SIGNATURE */
+        .signature-block { 
+            margin-top: 60px; /* 十分な間隔 */
+            text-align: right; 
+            width: 100%;
+            page-break-inside: avoid;
+        }
+        
+        /* 日本語署名 */
+        .sig-jp { 
+            font-family: var(--text-jp); 
+            font-size: 18pt; 
+            font-weight: 800; 
+            color: var(--ink-black); 
+            letter-spacing: 0.1em;
+            display: block; 
+            margin-bottom: 10px;
+        }
+
+        /* 英語ブロック */
+        .sig-group { 
+            display: inline-block; 
+            text-align: center; 
+            min-width: 320px;
+        }
+
+        .sig-en-name { 
+            font-family: var(--text-en); 
+            font-size: 13pt; 
+            font-weight: bold; 
+            border-top: 1px solid #777; 
+            padding-top: 10px; 
+            display: block; 
+        }
+        
+        .sig-en-title { 
+            font-family: var(--text-en); 
+            font-size: 10.5pt; 
+            font-style: italic; 
+            display: block; 
+            margin-top: 5px; 
+            color: #333; 
+        }
+
+        /* FOOTER */
+        .footer-address { 
+            margin-top: auto; padding-top: 15px; font-family: var(--text-en); font-size: 9pt; 
+            text-align: center; color: #555; line-height: 1.5; position: relative; z-index: 1;
+            text-shadow: 0 0 10px rgba(253, 251, 247, 1);
+        }
+        .jp-small { font-family: var(--text-jp); margin-right: 8px; font-size: 9pt; letter-spacing: 0.05em; }
+
+        /* UTILS */
+        .warning-box { background: #ffecec; color: #d32f2f; padding: 10px; border-radius: 4px; font-size: 0.85rem; display: none; margin-top: 10px; font-weight: bold; border: 1px solid #ffcdd2; }
+        .modal-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:2000; display:none; justify-content:center; align-items:center; }
+        .modal-box { background:white; padding:30px; border-radius:8px; width:300px; text-align:center; box-shadow:0 15px 30px rgba(0,0,0,0.3); }
+
+        @media print {
+            @page { size: A4; margin: 0; }
+            body { background: white; display: block; }
+            .editor-pane, .modal-overlay { display: none !important; }
+            .preview-pane { padding: 0; display: block; background: none; }
+            .sheet { margin: 0; width: 210mm; height: 296mm; border: none; box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- LEFT: EDITOR -->
+    <div class="editor-pane">
+        <div class="editor-header">
+            <div>
+                <h2>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:8px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                    レター作成
+                </h2>
+                <span style="font-size:0.7rem; color:#888;">Fukuoka Official Style</span>
+            </div>
+            <button class="btn btn-icon" onclick="openLoginModal()" title="管理者設定">
+                <svg id="lockIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            </button>
+        </div>
+
+        <div class="editor-content">
+            <!-- Admin -->
+            <div id="adminSection">
+                <div class="admin-group"><label>宛名：氏名・肩書</label><textarea id="admRecName" rows="2"></textarea></div>
+                <div class="admin-group"><label>宛名：組織名</label><input type="text" id="admRecOrg"></div>
+                <div style="border-top:1px dashed #ccc; margin:10px 0;"></div>
+                <div class="admin-group"><label>差出人：和文署名</label><input type="text" id="admSenJp"></div>
+                <div class="admin-group"><label>差出人：英文氏名</label><input type="text" id="admSenEnName"></div>
+                <div class="admin-group"><label>差出人：英文役職</label><input type="text" id="admSenEnTitle"></div>
+            </div>
+
+            <!-- User -->
+            <div><label>日付 (Date)</label><input type="date" id="inputDate"></div>
+            <div style="flex:1; display:flex; flex-direction:column;">
+                <label>本文 (English Body)</label>
+                <textarea id="inputBody" style="flex:1;" placeholder="Dear Ms. Arroyo..."></textarea>
+            </div>
+            <div id="overflowWarning" class="warning-box">⚠ 文字数が多すぎます。1ページに収めてください。</div>
+        </div>
+
+        <div class="editor-footer">
+            <button class="btn btn-reset" onclick="resetBody()">クリア</button>
+            <button class="btn btn-print" onclick="window.print()">印刷 / PDF</button>
+        </div>
+    </div>
+
+    <!-- RIGHT: PREVIEW -->
+    <div class="preview-pane">
+        <div class="sheet" id="sheet">
+            <!-- 装飾：博多織ライン -->
+            <div class="hakata-border-top"></div>
+            <div class="hakata-border-bottom"></div>
+
+            <!-- Header -->
+            <div class="sheet-header">
+                <div class="header-jp">福岡県</div>
+                <div class="header-logo">
+                    <!-- 画像に変更 -->
+                    <img src="1.png" alt="Fukuoka Logo" class="ken-sho-img">
+                </div>
+                <div class="header-en">
+                    <span class="header-en-main">FUKUOKA</span>
+                    <span class="header-en-sub">Prefectural Government</span>
+                </div>
+            </div>
+
+            <!-- Content Wrapper -->
+            <div class="content-wrapper">
+                <div class="date-line" id="previewDate"></div>
+                
+                <div class="recipient-block">
+                    <div class="recipient-name" id="prevRecipientName"></div>
+                    <div class="recipient-org" id="prevRecipientOrg"></div>
+                </div>
+                
+                <div class="body-content" id="previewBody"></div>
+
+                <!-- Signature -->
+                <div class="signature-block">
+                    <div class="sig-jp" id="prevSigJp"></div>
+                    <div class="sig-group">
+                        <span class="sig-en-name" id="prevSigEnName"></span>
+                        <span class="sig-en-title" id="prevSigEnTitle"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="footer-address">
+                <span class="jp-small">〒812-8577 福岡県福岡市博多区東公園7番7号</span><br>
+                7-7 Higashi-koen, Hakata-ku, Fukuoka 812-8577, Japan | Phone: +81-92-651-1111
+            </div>
+        </div>
+    </div>
+
+    <!-- LOGIN MODAL -->
+    <div class="modal-overlay" id="loginModal">
+        <div class="modal-box">
+            <h3 style="margin-top:0;">管理者ログイン</h3>
+            <p style="font-size:0.8rem;">(Password: admin)</p>
+            <input type="password" id="passwordInput" style="margin-bottom:15px; text-align:center;">
+            <div style="display:flex; gap:10px;">
+                <button class="btn btn-reset" onclick="closeLoginModal()">Cancel</button>
+                <button class="btn btn-print" onclick="checkLogin()">Login</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOGIC -->
+    <script>
+        const DEFAULTS = {
+            recName: "Ms. Montserrat Arroyo\nDeputy Director General",
+            recOrg: "World Organisation for Animal Health (WOAH)",
+            senJp: "福岡県知事　服部 誠太郎",
+            senEnName: "Seitaro Hattori",
+            senEnTitle: "Governor of Fukuoka Prefecture",
+            autoFit: { base: 13.5, min: 10.5 }
+        };
+
+        const ui = {
+            adminSec: document.getElementById('adminSection'),
+            modal: document.getElementById('loginModal'),
+            pwd: document.getElementById('passwordInput'),
+            lock: document.getElementById('lockIcon'),
+            date: document.getElementById('inputDate'),
+            body: document.getElementById('inputBody'),
+            admRecName: document.getElementById('admRecName'),
+            admRecOrg: document.getElementById('admRecOrg'),
+            admSenJp: document.getElementById('admSenJp'),
+            admSenEnName: document.getElementById('admSenEnName'),
+            admSenEnTitle: document.getElementById('admSenEnTitle'),
+            pDate: document.getElementById('previewDate'),
+            pBody: document.getElementById('previewBody'),
+            pRecName: document.getElementById('prevRecipientName'),
+            pRecOrg: document.getElementById('prevRecipientOrg'),
+            pSigJp: document.getElementById('prevSigJp'),
+            pSigEnName: document.getElementById('prevSigEnName'),
+            pSigEnTitle: document.getElementById('prevSigEnTitle'),
+            sheet: document.getElementById('sheet'),
+            warn: document.getElementById('overflowWarning')
+        };
+
+        function init() {
+            ui.admRecName.value = DEFAULTS.recName;
+            ui.admRecOrg.value = DEFAULTS.recOrg;
+            ui.admSenJp.value = DEFAULTS.senJp;
+            ui.admSenEnName.value = DEFAULTS.senEnName;
+            ui.admSenEnTitle.value = DEFAULTS.senEnTitle;
+            
+            const today = new Date();
+            ui.date.value = today.toISOString().split('T')[0];
+
+            [ui.date, ui.body, ui.admRecName, ui.admRecOrg, ui.admSenJp, ui.admSenEnName, ui.admSenEnTitle].forEach(el => el.addEventListener('input', update));
+            ui.pwd.addEventListener('keyup', e => { if(e.key==='Enter') checkLogin(); });
+            
+            update();
+        }
+
+        function update() {
+            ui.pRecName.innerHTML = ui.admRecName.value.replace(/\n/g, '<br>');
+            ui.pRecOrg.textContent = ui.admRecOrg.value;
+            ui.pSigJp.textContent = ui.admSenJp.value;
+            ui.pSigEnName.textContent = ui.admSenEnName.value;
+            ui.pSigEnTitle.textContent = ui.admSenEnTitle.value;
+
+            if(ui.date.value) {
+                const d = new Date(ui.date.value);
+                ui.pDate.textContent = d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+            } else { ui.pDate.textContent = ""; }
+
+            const text = ui.body.value || "Dear Ms. Arroyo,\n\nStart typing in the editor...";
+            ui.pBody.innerHTML = text.split('\n').map(line => line.trim()==='' ? '<br>' : `<p>${line}</p>`).join('');
+
+            fit();
+        }
+
+        function fit() {
+            const b = ui.pBody, s = ui.sheet, w = ui.warn;
+            let sz = DEFAULTS.autoFit.base, lh = 1.65;
+            b.style.fontSize = sz+'pt'; b.style.lineHeight = lh;
+            w.style.display = 'none'; b.style.borderBottom='none';
+
+            while(s.scrollHeight > s.clientHeight && sz >= DEFAULTS.autoFit.min) {
+                sz -= 0.5;
+                if(sz < 12) lh = 1.5;
+                if(sz < 11) lh = 1.35;
+                b.style.fontSize = sz+'pt'; b.style.lineHeight = lh;
+            }
+            if(s.scrollHeight > s.clientHeight) {
+                w.style.display = 'block'; b.style.borderBottom = '2px solid red';
+            }
+        }
+
+        let isAdmin = false;
+        function openLoginModal() {
+            if(isAdmin) {
+                isAdmin = false;
+                ui.adminSec.classList.remove('active');
+                ui.lock.style.color = "inherit";
+            } else {
+                ui.modal.style.display = 'flex'; ui.pwd.value = ''; ui.pwd.focus();
+            }
+        }
+        function closeLoginModal() { ui.modal.style.display = 'none'; }
+        function checkLogin() {
+            if(ui.pwd.value === 'admin') {
+                isAdmin = true; ui.adminSec.classList.add('active');
+                closeLoginModal(); ui.lock.style.color = "#d9333f";
+            } else { alert("パスワードが違います"); }
+        }
+        function resetBody() { if(confirm("本文をクリアしますか？")) { ui.body.value=""; update(); } }
+
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
